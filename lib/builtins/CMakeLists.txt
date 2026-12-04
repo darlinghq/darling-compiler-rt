@@ -400,6 +400,48 @@ if (DARLING)
 	endforeach ()
 	darling_lipo_static_library_slices(compiler_rt_static ${DARLING_ARCHS})
 
+	# The ppc slice (opt-in, see cmake/darling_ppc.cmake), compiled with GCC: the generic builtins and
+	# the IBM double-double long double ones. What needs clang's C11 atomic builtins is left out:
+	# the __atomic_* library functions and the atomic_flag/fence functions did not exist for PowerPC
+	# Mac OS X, whose atomics are the libSystem OSAtomic functions.
+	if (DARLING_PPC)
+		set(ppc_SOURCES ${GENERIC_SOURCES}
+			ppc/divtc3.c
+			ppc/fixtfdi.c
+			ppc/fixunstfdi.c
+			ppc/floatditf.c
+			ppc/floatunditf.c
+			ppc/gcc_qadd.c
+			ppc/gcc_qdiv.c
+			ppc/gcc_qmul.c
+			ppc/gcc_qsub.c
+			ppc/multc3.c
+			# ppc/{save,rest}{FP,GPR}.S: built into every image by darling_ppc_library()
+			)
+		list(REMOVE_ITEM ppc_SOURCES
+			atomic.c
+			atomic_flag_clear.c
+			atomic_flag_clear_explicit.c
+			atomic_flag_test_and_set.c
+			atomic_flag_test_and_set_explicit.c
+			atomic_signal_fence.c
+			atomic_thread_fence.c
+			# the same functions are in ppc/
+			divtc3.c
+			fixtfdi.c
+			fixunstfdi.c
+			floatditf.c
+			floatunditf.c
+			multc3.c)
+		darling_ppc_library(compiler_rt
+			SOURCES ${ppc_SOURCES}
+			COMPILE_OPTIONS -fno-builtin -ffreestanding
+			INSTALL_NAME /usr/lib/system/libcompiler_rt.dylib
+			OUTPUT_NAME libcompiler_rt.dylib
+			ALLOW_UNDEFINED)
+		darling_ppc_merge(compiler_rt compiler_rt)
+	endif ()
+
 	install(TARGETS compiler_rt DESTINATION libexec/darling/usr/lib/system)
 
 	# libclang_rt.osx.a: the part of the toolchain's runtime archive that the
